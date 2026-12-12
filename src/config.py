@@ -10,6 +10,7 @@ ORACLE_MODEL_NAME = "meta-llama/Llama-3.1-8B"  # scores perplexity of attacked t
 ORACLE_LOAD_IN_4BIT = True                # 8B only fits a T4 in 4 bit; scoring only, so the small precision loss is fine
 MLM_MODEL_NAME = "roberta-base"           # synonym substitution attack
 PARAPHRASE_MODEL_NAME = "Qwen/Qwen2.5-1.5B-Instruct"  # paraphrase attack
+BERTSCORE_MODEL = "roberta-large"         # bert_score's default English model
 
 # Watermark (KGW, Kirchenbauer et al. 2023)
 # Every (gamma, delta) pair below gets its own watermarked generation.
@@ -41,9 +42,30 @@ TOP_K = 0                    # 0 disables top k, so this is plain multinomial sa
 TOP_P = 1.0
 SEED = 1234
 
-# Attacks
+# Attacks. Strength means:
+#   random_edit: fraction of tokens hit by a random insert, delete or substitute
+#   char_edit:   fraction of words given one typo (swap, delete, insert or replace a letter)
+#   synonym:     fraction of words replaced by a masked LM's top suggestion
+#   dilution:    fraction of the final text that is human written, interleaved in chunks
+#   paraphrase:  no strength; the whole text is rewritten by PARAPHRASE_MODEL_NAME
 EDIT_FRACTIONS = [0.05, 0.1, 0.2, 0.3, 0.5]
-DILUTION_RATIOS = [0.25, 0.5, 0.75]  # fraction of the final text that is human written
+DILUTION_RATIOS = [0.25, 0.5, 0.75]
+ATTACKS = {
+    "random_edit": EDIT_FRACTIONS,
+    "char_edit": EDIT_FRACTIONS,
+    "synonym": EDIT_FRACTIONS,
+    "dilution": DILUTION_RATIOS,
+    "paraphrase": [None],
+}
+DILUTION_CHUNK_TOKENS = 50   # interleave watermarked and human text in chunks of about this size
+SYNONYM_ROUND_FRAC = 0.1     # mask at most this fraction of words per masked LM pass
+
+# Scoring
+MLM_BATCH_SIZE = 64
+PARAPHRASE_BATCH_SIZE = 32
+BERTSCORE_BATCH_SIZE = 64
+PPL_BATCH_SIZE = 8
+PPL_N_PROMPTS = 100          # perplexity is slow with the 8B model, so score only the first 100 prompts
 
 # Paths. On Colab everything lives on Google Drive so a disconnect loses nothing.
 # Both paths can be overridden with environment variables when running locally.
@@ -59,4 +81,7 @@ WATERMARK_LIB_DIR = os.environ.get(
 )
 PROMPTS_PATH = os.path.join(DRIVE_DIR, "prompts.jsonl")          # prompt + human continuation
 GENERATIONS_PATH = os.path.join(DRIVE_DIR, "generations.jsonl")  # model continuations
+ATTACKS_DIR = os.path.join(DRIVE_DIR, "attacks")   # attacked texts, one file per attack
+SCORES_DIR = os.path.join(DRIVE_DIR, "scores")     # BERTScore and perplexity, saved as they are computed
+CALIBRATION_PATH = os.path.join(DRIVE_DIR, "calibration.csv")
 RESULTS_PATH = os.path.join(DRIVE_DIR, "results.csv")
